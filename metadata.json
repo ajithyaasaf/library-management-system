@@ -1,0 +1,6 @@
+{
+  "name": "Library Management System",
+  "description": "A comprehensive college library management system featuring distinct Admin and Student portals, book search and filtering, secure request flows, borrowing analytics, and automated return reminders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
