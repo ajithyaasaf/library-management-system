@@ -35,7 +35,7 @@ async function request<T>(
     headers,
   };
 
-  if (body) {
+  if (body !== undefined) {
     config.body = JSON.stringify(body);
   }
 
@@ -55,6 +55,7 @@ export const api = {
   loginStudent: (data: any) => request<any>('/auth/student/login', 'POST', data),
   loginAdmin: (data: any) => request<any>('/auth/admin/login', 'POST', data),
   loginStaff: (data: any) => request<any>('/auth/staff/login', 'POST', data),
+  devLogin: (role: 'student' | 'staff' | 'admin') => request<any>('/auth/dev-login', 'POST', { role }),
   getMe: () => request<any>('/auth/me', 'GET'),
 
   // Books
@@ -90,15 +91,24 @@ export const api = {
   returnBook: (id: string) => request<any>(`/history/${id}/return`, 'POST'),
 
   // Lost / Damaged workflow
-  reportLostDamaged: (data: { borrow_id: string; reason: string; damage_description?: string; report_type: 'lost' | 'damaged' }) =>
-    request<any>(`/history/${data.borrow_id}/report-lost-damaged`, 'POST', data),
+  reportLostDamaged: (data: {
+    borrow_id: string;
+    reason: string;
+    damage_description?: string;
+    report_type: 'lost' | 'damaged';
+  }) => request<any>(`/history/${data.borrow_id}/report-lost-damaged`, 'POST', data),
 
-  adminSetSettlement: (data: { borrow_id: string; settlement_amount: number; settlement_apology_message: string }) =>
-    request<any>(`/history/${data.borrow_id}/resolve-lost-damaged`, 'POST', data),
+  adminSetSettlement: (data: {
+    borrow_id: string;
+    settlement_amount: number;
+    settlement_apology_message: string;
+  }) => request<any>(`/history/${data.borrow_id}/resolve-lost-damaged`, 'POST', data),
 
   submitPaymentReceipt: (borrowId: string, receipt_photo: string, payment_method: string) =>
     request<any>(`/history/${borrowId}/submit-payment-receipt`, 'POST', { receipt_photo, payment_method }),
 
+  // Notifications
+  getMyEmails: () => request<any[]>('/emails/my', 'GET'),
 
   // Admin specifics
   getStats: () => request<any>('/admin/stats', 'GET'),

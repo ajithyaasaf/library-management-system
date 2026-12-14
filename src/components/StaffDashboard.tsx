@@ -10,9 +10,12 @@ import {
   AlertCircle,
   BookOpen,
   BookMarked,
-  Calendar
+  Calendar,
+  Mail
 } from 'lucide-react';
 import { api, clearToken } from '../utils/api';
+import { BOOK_CATEGORIES, MAX_BORROW_DAYS } from '../constants';
+import { readImageFileAsDataUrl } from '../utils/fileHelpers';
 import { Book as BookType, BorrowRequest, BorrowHistory } from '../types';
 
 interface StaffDashboardProps {
@@ -21,7 +24,7 @@ interface StaffDashboardProps {
 }
 
 export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'catalog' | 'my-requests' | 'history'>('catalog');
+  const [activeTab, setActiveTab] = useState<'catalog' | 'my-requests' | 'history' | 'emails'>('catalog');
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -30,6 +33,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
   const [books, setBooks] = useState<BookType[]>([]);
   const [requests, setRequests] = useState<BorrowRequest[]>([]);
   const [history, setHistory] = useState<BorrowHistory[]>([]);
+  const [emails, setEmails] = useState<any[]>([]);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -47,20 +51,22 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
   });
   const [requestLoading, setRequestLoading] = useState(false);
 
-  const categories = ['Tamil', 'English', 'Mathematics', 'Computer', 'Commerce', 'Science', 'History', 'Economics'];
+  const categories = BOOK_CATEGORIES;
 
   const loadData = async () => {
     setLoading(true);
     setError('');
     try {
-      const [booksRes, reqRes, histRes] = await Promise.all([
+      const [booksRes, reqRes, histRes, emailsRes] = await Promise.all([
         api.getBooks({ search, category, author, availability }),
         api.getRequests(),
-        api.getHistory()
+        api.getHistory(),
+        api.getMyEmails().catch(() => []),
       ]);
       setBooks(booksRes);
       setRequests(reqRes);
       setHistory(histRes);
+      setEmails(emailsRes);
     } catch (e: any) {
       setError('Failed to refresh staff dashboard data.');
     } finally {
@@ -90,8 +96,8 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
       setError('Return date must fall after the borrow date.');
       return;
     }
-    if (diffDays > 15) {
-      setError('Maximum borrowing period is 15 days.');
+    if (diffDays > MAX_BORROW_DAYS) {
+      setError(`Maximum borrowing period is ${MAX_BORROW_DAYS} days.`);
       return;
     }
 
@@ -203,7 +209,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col" id="staff-dashboard">
+    <div className="flex-1 bg-slate-50 flex flex-col" id="staff-dashboard">
       <header className="bg-white border-b border-slate-200 text-slate-800 sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -241,7 +247,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* Sidebar */}
         <div className="lg:col-span-3 space-y-6">
           <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative overflow-hidden">
@@ -283,39 +289,50 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
 
         {/* Content */}
         <div className="lg:col-span-9 space-y-6">
-          <div className="bg-white p-1 rounded-xl border border-slate-200 shadow-sm flex flex-wrap" id="staff-tab-bar">
+          <div className="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex overflow-x-auto no-scrollbar gap-1" id="staff-tab-bar">
             <button
               onClick={() => setActiveTab('catalog')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'catalog'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <Book className="w-4 h-4" />
+              <Book className="w-4 h-4 shrink-0" />
               Search & Request
             </button>
             <button
               onClick={() => setActiveTab('my-requests')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'my-requests'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <ClipboardCheck className="w-4 h-4" />
+              <ClipboardCheck className="w-4 h-4 shrink-0" />
               Request Status ({requests.length})
             </button>
             <button
               onClick={() => setActiveTab('history')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'history'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <History className="w-4 h-4" />
+              <History className="w-4 h-4 shrink-0" />
               Borrow History
+            </button>
+            <button
+              onClick={() => setActiveTab('emails')}
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+                activeTab === 'emails'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
+              }`}
+            >
+              <Mail className="w-4 h-4 shrink-0" />
+              Email Alerts ({emails.length})
             </button>
           </div>
 
@@ -403,11 +420,55 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                   <p className="text-xs text-slate-500 font-medium">No textbooks match your search query.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto bg-white rounded-2xl border border-slate-200">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
-                        <th className="p-4">BOOK TITLE</th>
+                <>
+                  {/* Mobile Book Catalog Cards */}
+                  <div className="md:hidden space-y-3">
+                    {books.map((book) => {
+                      const isAvailable = book.available_quantity > 0;
+                      return (
+                        <div key={book.book_id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-slate-900">{book.book_title}</h4>
+                              <p className="text-[11px] text-slate-500">{book.author}</p>
+                            </div>
+                            <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] rounded-md font-medium shrink-0">{book.category}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <span>Shelf: <strong className="text-blue-600">{book.shelf_number || '—'}</strong></span>
+                            <span className="font-mono text-slate-500">{book.ISBN || 'No ISBN'}</span>
+                            <span className={isAvailable ? 'px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-full' : 'px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-bold rounded-full'}>
+                              {isAvailable ? `${book.available_quantity} available` : 'Unavailable'}
+                            </span>
+                          </div>
+                          {isAvailable ? (
+                            <button
+                              onClick={() => {
+                                setSelectedBook(book);
+                                setError('');
+                                setSuccess('');
+                              }}
+                              className="w-full bg-blue-600 hover:bg-slate-900 text-white font-semibold py-2 px-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              Request Book
+                            </button>
+                          ) : (
+                            <button disabled className="w-full bg-slate-200 text-slate-400 font-semibold py-2 px-3 rounded-xl text-xs cursor-not-allowed">
+                              Unavailable
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Book Catalog Table */}
+                  <div className="hidden md:block overflow-x-auto bg-white rounded-2xl border border-slate-200">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
+                          <th className="p-4">BOOK TITLE</th>
                         <th className="p-4">AUTHOR</th>
                         <th className="p-4">CATEGORY</th>
                         <th className="p-4">SHELF</th>
@@ -461,9 +522,10 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -485,12 +547,35 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                   <p className="text-xs font-medium">No requests created yet.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
-                        <th className="p-4">BOOK TITLE</th>
-                        <th className="p-4">REQUEST DATE</th>
+                <>
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {requests.map((item) => (
+                      <div key={item.request_id} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-bold text-slate-900">{item.book_title}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                            item.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                            item.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
+                            'bg-rose-100 text-rose-800'
+                          }`}>
+                            {item.status}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                          <span>Submitted: <strong className="text-slate-700">{item.request_date}</strong></span>
+                          <span>Range: <strong className="text-slate-700">{item.borrow_date} → {item.return_date}</strong></span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">Remark: {item.admin_remark || 'Waiting review...'}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
+                          <th className="p-4">BOOK TITLE</th>
+                          <th className="p-4">REQUEST DATE</th>
                         <th className="p-4">RANGE</th>
                         <th className="p-4">STATUS</th>
                         <th className="p-4">REMARK</th>
@@ -520,9 +605,10 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                           <td className="p-4 text-slate-500 max-w-[180px] truncate">{item.admin_remark || 'Waiting review...'}</td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -549,11 +635,77 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                   <p className="text-xs font-medium">No borrowing records on file.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
-                        <th className="p-4">BORROW ID</th>
+                <>
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {history.map((loan) => (
+                      <div key={loan.borrow_id} className="p-4 space-y-2.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-bold text-slate-900">{loan.book_title}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                            loan.status === 'borrowed' ? 'bg-blue-100 text-blue-800' :
+                            loan.status === 'returned' ? 'bg-slate-100 text-slate-700' :
+                            loan.status === 'lost_receipt_submitted' || loan.status === 'damaged_receipt_submitted' ? 'bg-amber-100 text-amber-800' :
+                            'bg-rose-100 text-rose-800'
+                          }`}>
+                            {loan.status.replace(/_/g, ' ')}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                          <span>Borrowed: <strong className="text-slate-700">{loan.borrow_date}</strong></span>
+                          <span>Due: <strong className="text-slate-700">{loan.due_date}</strong></span>
+                          {loan.returned_date && <span>Returned: <strong className="text-slate-700">{loan.returned_date}</strong></span>}
+                        </div>
+                        {loan.status === 'borrowed' || loan.status === 'overdue' ? (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <button
+                              onClick={() => requestReturn(loan.borrow_id)}
+                              className="flex-1 bg-slate-900 hover:bg-rose-600 text-white font-bold py-2 px-3 rounded-lg text-xs"
+                            >
+                              Mark Returned
+                            </button>
+                            <button
+                              onClick={() => {
+                                setLostReportItem(loan);
+                                setReportType('lost');
+                                setReportReason('');
+                                setDamageDescription('');
+                                setError('');
+                                setSuccess('');
+                              }}
+                              className="flex-1 bg-white border border-rose-300 hover:bg-rose-50 text-rose-600 font-bold py-2 px-3 rounded-lg text-xs"
+                            >
+                              Report Lost/Damaged
+                            </button>
+                          </div>
+                        ) : loan.status === 'lost_resolved' || loan.status === 'damaged_resolved' ? (
+                          <div className="space-y-2 pt-1">
+                            <p className="text-[11px] text-rose-700 font-semibold">Amount to pay: ₹{loan.settlement_amount ?? 0}</p>
+                            <button
+                              onClick={() => {
+                                setReceiptItem(loan);
+                                setReceiptPhoto('');
+                                setReceiptPreview('');
+                                setPaymentMethod('paid');
+                                setError('');
+                                setSuccess('');
+                              }}
+                              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-lg text-xs"
+                            >
+                              Submit Payment Receipt
+                            </button>
+                          </div>
+                        ) : loan.status === 'returned' ? (
+                          <span className="block text-[11px] text-slate-400 italic">Fine paid: ₹{loan.fine}</span>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
+                          <th className="p-4">BORROW ID</th>
                         <th className="p-4">BOOK TITLE</th>
                         <th className="p-4">BORROWED</th>
                         <th className="p-4">DUE</th>
@@ -623,6 +775,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                                     setReceiptItem(loan);
                                     setReceiptPhoto('');
                                     setReceiptPreview('');
+                                    setPaymentMethod('paid');
                                     setError('');
                                     setSuccess('');
                                   }}
@@ -640,8 +793,44 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                           </td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          {activeTab === 'emails' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+              <div className="p-5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">My Mail Notifications Log</h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">Emails dispatched to your address by the automated system</p>
+                </div>
+                <span className="text-[10px] text-slate-400 bg-white border border-slate-200 px-2 py-1 rounded-md font-mono">
+                  {emails.length} SENT
+                </span>
+              </div>
+
+              {emails.length === 0 ? (
+                <div className="p-12 text-center text-slate-400">
+                  <Mail className="w-12 h-12 text-slate-200 mx-auto mb-3" />
+                  <p className="text-xs font-medium">No email notifications received on file.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 max-h-[500px] overflow-y-auto">
+                  {emails.map((log) => (
+                    <div key={log.log_id} className="p-4 hover:bg-slate-50/30">
+                      <div className="flex justify-between text-[10px] text-slate-400 mb-1.5">
+                        <span className="font-bold uppercase tracking-wide text-blue-600">{log.type.replace('_', ' ')}</span>
+                        <span>{new Date(log.sent_date).toLocaleString()}</span>
+                      </div>
+                      <h4 className="font-bold text-slate-800 text-xs mb-1">Subject: {log.subject}</h4>
+                      <pre className="text-[11px] text-slate-600 bg-slate-50 p-2.5 rounded-lg border border-slate-100 font-sans whitespace-pre-wrap leading-relaxed">
+                        {log.body}
+                      </pre>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
@@ -651,7 +840,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
 
       {selectedBook && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-sm mb-1">Schedule Book Borrowing</h3>
             <p className="text-[11px] text-slate-500 mb-4">Request this textbook. Admin will approve/reject.</p>
 
@@ -710,7 +899,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
       {/* --- Report Lost/Damaged Book Modal --- */}
       {lostReportItem && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-sm mb-1">Report Lost or Damaged Book</h3>
             <p className="text-[11px] text-slate-500 mb-4">This report will be sent to the library admin for review.</p>
 
@@ -783,7 +972,7 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
 
       {receiptItem && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-sm mb-1">Submit Payment Receipt</h3>
             <p className="text-[11px] text-slate-500 mb-4">
               Pay the settlement amount at the College Fees Department, then enter your receipt / transaction reference below.
@@ -848,16 +1037,15 @@ export default function StaffDashboard({ staff, onLogout }: StaffDashboardProps)
                     type="file"
                     accept="image/*"
                     required={paymentMethod === 'paid'}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          const dataUrl = ev.target?.result as string;
-                          setReceiptPhoto(dataUrl);
-                          setReceiptPreview(dataUrl);
-                        };
-                        reader.readAsDataURL(file);
+                      if (!file) return;
+                      try {
+                        const dataUrl = await readImageFileAsDataUrl(file);
+                        setReceiptPhoto(dataUrl);
+                        setReceiptPreview(dataUrl);
+                      } catch (err: any) {
+                        setError(err.message || 'Invalid image file.');
                       }
                     }}
                     className="w-full text-xs border border-slate-200 rounded-xl file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold text-slate-500 hover:file:bg-blue-100"

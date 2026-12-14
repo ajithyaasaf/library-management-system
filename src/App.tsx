@@ -3,6 +3,7 @@ import LandingPage from './components/LandingPage';
 import StudentDashboard from './components/StudentDashboard';
 import AdminDashboard from './components/AdminDashboard';
 import StaffDashboard from './components/StaffDashboard';
+import Footer from './components/Footer';
 import { api, getToken, clearToken } from './utils/api';
 import { BookOpen, AlertCircle } from 'lucide-react';
 
@@ -62,18 +63,21 @@ export default function App() {
   }
 
   return (
-    <div className="font-sans antialiased bg-slate-50 min-h-screen">
-      {user ? (
-        user.role === 'admin' ? (
-          <AdminDashboard admin={user} onLogout={handleLogout} />
-        ) : user.role === 'staff' ? (
-          <StaffDashboard staff={user} onLogout={handleLogout} />
+    <div className="font-sans antialiased bg-slate-50 min-h-screen flex flex-col">
+      <div className="flex-1 flex flex-col">
+        {user ? (
+          user.role === 'admin' ? (
+            <AdminDashboard admin={user} onLogout={handleLogout} />
+          ) : user.role === 'staff' ? (
+            <StaffDashboard staff={user} onLogout={handleLogout} />
+          ) : (
+            <StudentDashboard student={user} onLogout={handleLogout} />
+          )
         ) : (
-          <StudentDashboard student={user} onLogout={handleLogout} />
-        )
-      ) : (
-        <LandingPage onLoginSuccess={handleLoginSuccess} />
-      )}
+          <LandingPage onLoginSuccess={handleLoginSuccess} />
+        )}
+      </div>
+      <Footer />
     </div>
   );
 }

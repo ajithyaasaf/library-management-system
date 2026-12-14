@@ -3,6 +3,8 @@ import {
   Book, Search, Calendar, ClipboardCheck, History, LogOut, Clock, Filter, AlertCircle, BookOpen, AlertTriangle, Mail, RefreshCw, User, Tag, MapPin, BookMarked
 } from 'lucide-react';
 import { api, clearToken } from '../utils/api';
+import { BOOK_CATEGORIES, MAX_BORROW_DAYS } from '../constants';
+import { readImageFileAsDataUrl } from '../utils/fileHelpers';
 import { Book as BookType, BorrowRequest, BorrowHistory } from '../types';
 
 interface StudentDashboardProps {
@@ -40,21 +42,17 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
   const loadData = async () => {
     setLoading(true);
     try {
-      const [booksRes, requestsRes, historyRes, reportsRes] = await Promise.all([
+      const [booksRes, requestsRes, historyRes, emailsRes] = await Promise.all([
         api.getBooks({ search, category, author, availability }),
         api.getRequests(),
         api.getHistory(),
-        api.getReports().catch(() => ({ emailLogs: [] })) // Fallback gracefully if not admin
+        api.getMyEmails().catch(() => []),
       ]);
 
       setBooks(booksRes);
       setRequests(requestsRes);
       setHistory(historyRes);
-      
-      // Filter out email logs specifically sent to this student
-      if (reportsRes && reportsRes.emailLogs) {
-        setEmails(reportsRes.emailLogs.filter((e: any) => e.to_email === student.email));
-      }
+      setEmails(emailsRes);
     } catch (err: any) {
       setError('Failed to refresh dashboards. Please check your connections.');
     } finally {
@@ -81,8 +79,8 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
       return;
     }
 
-    if (diffDays > 15) {
-      setError('The college library restricts borrow lengths to a maximum of 15 days.');
+    if (diffDays > MAX_BORROW_DAYS) {
+      setError(`The college library restricts borrow lengths to a maximum of ${MAX_BORROW_DAYS} days.`);
       return;
     }
 
@@ -191,7 +189,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
   };
 
   // List subject categories for the college catalog
-  const categories = ['Tamil', 'English', 'Mathematics', 'Computer', 'Commerce', 'Science', 'History', 'Economics'];
+  const categories = BOOK_CATEGORIES;
 
   // Helper to count remaining days
   const getRemainingDaysText = (dueDateStr: string, itemStatus: string) => {
@@ -215,7 +213,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col" id="student-dashboard">
+    <div className="flex-1 bg-slate-50 flex flex-col" id="student-dashboard">
       
       {/* Header Bar */}
       <header className="bg-white border-b border-slate-200 text-slate-800 sticky top-0 z-30 shadow-sm">
@@ -256,7 +254,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         
         {/* Sidebar Panel */}
         <div className="lg:col-span-3 space-y-6">
@@ -350,49 +348,49 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
         <div className="lg:col-span-9 space-y-6">
           
           {/* Navigation Bar */}
-          <div className="bg-white p-1 rounded-xl border border-slate-200 shadow-sm flex" id="student-tab-bar">
+          <div className="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex overflow-x-auto no-scrollbar gap-1" id="student-tab-bar">
             <button
               onClick={() => setActiveTab('catalog')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'catalog'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <Book className="w-4 h-4" />
+              <Book className="w-4 h-4 shrink-0" />
               Browse Catalog
             </button>
             <button
               onClick={() => setActiveTab('my-books')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'my-books'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <Clock className="w-4 h-4" />
+              <Clock className="w-4 h-4 shrink-0" />
               My Active Borrowings
             </button>
             <button
               onClick={() => setActiveTab('requests')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'requests'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <ClipboardCheck className="w-4 h-4" />
+              <ClipboardCheck className="w-4 h-4 shrink-0" />
               Request Tracker
             </button>
             <button
               onClick={() => setActiveTab('emails')}
-              className={`flex-1 flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+              className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
                 activeTab === 'emails'
                   ? 'bg-blue-600 text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
               }`}
             >
-              <Mail className="w-4 h-4" />
+              <Mail className="w-4 h-4 shrink-0" />
               Email Alerts ({emails.length})
             </button>
           </div>
@@ -483,16 +481,60 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                   <p className="text-xs text-slate-500 font-medium">No textbooks match your search query.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
-                        <th className="p-4">BOOK TITLE</th>
-                        <th className="p-4">AUTHOR</th>
-                        <th className="p-4">CATEGORY</th>
-                        <th className="p-4">SHELF</th>
-                        <th className="p-4">ISBN</th>
-                        <th className="p-4">AVAILABILITY</th>
+                <>
+                  {/* Mobile Book Catalog Cards */}
+                  <div className="md:hidden space-y-3">
+                    {books.map((book) => {
+                      const isAvailable = book.available_quantity > 0;
+                      return (
+                        <div key={book.book_id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2.5 text-xs">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-slate-900">{book.book_title}</h4>
+                              <p className="text-[11px] text-slate-500">{book.author}</p>
+                            </div>
+                            <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] rounded-md font-medium shrink-0">{book.category}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                            <span>Shelf: <strong className="text-blue-600">{book.shelf_number || '—'}</strong></span>
+                            <span className="font-mono text-slate-500">{book.ISBN || 'No ISBN'}</span>
+                            <span className={isAvailable ? 'px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-full' : 'px-2 py-0.5 bg-slate-100 text-slate-500 text-[10px] font-bold rounded-full'}>
+                              {isAvailable ? `${book.available_quantity} available` : 'Unavailable'}
+                            </span>
+                          </div>
+                          {isAvailable ? (
+                            <button
+                              onClick={() => {
+                                setSelectedBook(book);
+                                setError('');
+                                setSuccess('');
+                              }}
+                              className="w-full bg-blue-600 hover:bg-slate-900 text-white font-semibold py-2 px-3 rounded-xl text-xs transition-all flex items-center justify-center gap-1.5"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              Request Book
+                            </button>
+                          ) : (
+                            <button disabled className="w-full bg-slate-200 text-slate-400 font-semibold py-2 px-3 rounded-xl text-xs cursor-not-allowed">
+                              Unavailable
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Desktop Book Catalog Table */}
+                  <div className="hidden md:block overflow-x-auto bg-white rounded-2xl border border-slate-200">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
+                          <th className="p-4">BOOK TITLE</th>
+                          <th className="p-4">AUTHOR</th>
+                          <th className="p-4">CATEGORY</th>
+                          <th className="p-4">SHELF</th>
+                          <th className="p-4">ISBN</th>
+                          <th className="p-4">AVAILABILITY</th>
                         <th className="p-4 text-right">ACTION</th>
                       </tr>
                     </thead>
@@ -542,9 +584,10 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                           </tr>
                         );
                       })}
-                    </tbody>
-                  </table>
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
 
             </div>
@@ -597,7 +640,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                           )}
                         </div>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto">
                           <span className={`px-3 py-1 rounded-full text-[10px] font-semibold ${
                             item.status === 'borrowed' || item.status === 'overdue'
                               ? statusConfig.class
@@ -638,6 +681,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                                 setReceiptItem(item);
                                 setReceiptPhoto('');
                                 setReceiptPreview('');
+                                setPaymentMethod('paid');
                                 setError('');
                                 setSuccess('');
                               }}
@@ -675,12 +719,37 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                   <p className="text-xs font-medium">No borrow requests submitted yet.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead>
-                      <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
-                        <th className="p-4">BOOK TITLE</th>
-                        <th className="p-4">SUBMIT DATE</th>
+                <>
+                  {/* Mobile Request Tracker Cards */}
+                  <div className="md:hidden divide-y divide-slate-100">
+                    {requests.map((item) => (
+                      <div key={item.request_id} className="p-4 space-y-2 text-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-bold text-slate-900">{item.book_title}</span>
+                          <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${
+                            item.status === 'pending' ? 'bg-amber-100 text-amber-800' :
+                            item.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
+                            'bg-rose-100 text-rose-800'
+                          }`}>
+                            {item.status}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                          <span>Submitted: <strong className="text-slate-700">{item.request_date}</strong></span>
+                          <span>Range: <strong className="text-slate-700">{item.borrow_date} → {item.return_date}</strong></span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">Remark: {item.admin_remark || 'Waiting review...'}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Request Tracker Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-500 border-b border-slate-200 uppercase tracking-wider text-[10px] font-bold">
+                          <th className="p-4">BOOK TITLE</th>
+                          <th className="p-4">SUBMIT DATE</th>
                         <th className="p-4">REQUESTED RANGE</th>
                         <th className="p-4">STATUS</th>
                         <th className="p-4">REMARK</th>
@@ -704,9 +773,10 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                           <td className="p-4 text-slate-500 max-w-[160px] truncate">{item.admin_remark || 'Waiting review...'}</td>
                         </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -754,7 +824,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
       {/* --- Request Book Modal Dialog --- */}
       {selectedBook && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50 animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             
             <h3 className="font-bold text-slate-900 text-sm mb-1">Schedule Book Borrowing</h3>
             <p className="text-[11px] text-slate-500 mb-4">You are requesting online checkout for the following college textbook</p>
@@ -837,7 +907,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
       {/* --- Report Lost/Damaged Book Modal --- */}
       {lostReportItem && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-sm mb-1">Report Lost or Damaged Book</h3>
             <p className="text-[11px] text-slate-500 mb-4">This report will be sent to the library admin for review.</p>
 
@@ -910,7 +980,7 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
       {/* --- Submit Payment Receipt Modal --- */}
       {receiptItem && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 relative overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 sm:p-6 relative max-h-[90vh] overflow-y-auto">
             <h3 className="font-bold text-slate-900 text-sm mb-1">Submit Payment Receipt</h3>
             <p className="text-[11px] text-slate-500 mb-4">
               Pay the settlement amount at the College Fees Department, then enter your receipt / transaction reference below.
@@ -975,16 +1045,15 @@ export default function StudentDashboard({ student, onLogout }: StudentDashboard
                     type="file"
                     accept="image/*"
                     required={paymentMethod === 'paid'}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) {
-                        const reader = new FileReader();
-                        reader.onload = (ev) => {
-                          const dataUrl = ev.target?.result as string;
-                          setReceiptPhoto(dataUrl);
-                          setReceiptPreview(dataUrl);
-                        };
-                        reader.readAsDataURL(file);
+                      if (!file) return;
+                      try {
+                        const dataUrl = await readImageFileAsDataUrl(file);
+                        setReceiptPhoto(dataUrl);
+                        setReceiptPreview(dataUrl);
+                      } catch (err: any) {
+                        setError(err.message || 'Invalid image file.');
                       }
                     }}
                     className="w-full text-xs border border-slate-200 rounded-xl file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold text-slate-500 hover:file:bg-blue-100"

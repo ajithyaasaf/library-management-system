@@ -1,94 +1,70 @@
 # Campus Library Management System
 
-A full-stack library management system built for a college library, supporting three
-distinct portals — **Student**, **Staff**, and **Admin** — with role-based authentication,
-a searchable book catalog, borrow request/approval workflows, overdue fine tracking, and a
-complete lost/damaged book settlement process.
+A full-stack library management system built for a college library, supporting three distinct portals — **Student**, **Staff**, and **Admin** — with role-based authentication, a searchable book catalog, borrow request/approval workflows, overdue fine tracking, and a complete lost/damaged book settlement process.
 
 ## Features
 
 - **Three role-based portals**: Student, Staff, and Admin, each with their own login and dashboard.
 - **Book catalog** with search and filtering by category, author, department, and availability.
-- **Borrow request workflow**: students/staff request books, admin approves or rejects, with a 15-day maximum borrow period.
+- **Borrow request workflow**: students/staff request books, admin approves or rejects, with a 15-day maximum borrow period and row-level locking on book stock.
 - **Automatic overdue fine calculation** (₹5/day).
 - **Lost/Damaged book settlement flow**:
   - Borrower reports a book as lost or damaged.
-  - Admin reviews and sets a settlement fee with an apology message.
+  - Admin reviews and sets a settlement fee with a message.
   - Borrower pays and confirms via one of three methods:
-    - Upload a payment receipt photo
+    - Upload a payment receipt photo (stored via Cloudinary, with swappable local/R2 storage adapter)
     - Add to semester fees (students)
     - Deduct from salary (staff)
   - Admin verifies and finalizes the return. Lost books are removed from stock; damaged books are restocked after settlement.
-- **Automated email notifications** for registration, login, request approval/rejection, due-date reminders, overdue alerts, and settlement confirmations.
-- **Admin dashboard** with live stats, activity logs, email logs, and category/department charts.
-- **Staff self-provisioning**: staff accounts are created automatically on first login with a validated department.
+- **Automated email notifications** via Resend (or SMTP fallback) and an in-app email log for students, staff, and admins.
+- **Admin dashboard** with live stats, Users Directory (Students & Staff), activity logs, email logs, and category/department charts.
+- **Staff self-provisioning**: staff accounts (`@sankara.ac.in`) are created automatically on first login with a validated department.
 
 ## Tech Stack
 
-- **Frontend**: React, TypeScript
+- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Recharts
 - **Backend**: Express, TypeScript, Node.js
-- **Database**: MySQL
+- **Database**: PostgreSQL (Neon serverless-ready via `pg` with automatic schema initialization)
+- **Media Storage**: Cloudinary (`src/utils/storage.ts` adapter with local fallback)
 - **Auth**: JWT (JSON Web Tokens), bcrypt password hashing
-- **Email**: Nodemailer (or equivalent mailer utility)
-- **Build tool**: Vite
+- **Email**: Resend API (with optional Nodemailer SMTP fallback)
+- **Build tool**: Vite & esbuild
 
 ## Getting Started
 
 ### Prerequisites
 - Node.js (v18+)
-- MySQL (v8+)
+- PostgreSQL (Neon or local Postgres)
 
 ### Installation
 
 ```bash
-git clone https://github.com/<your-username>/campus-library-management-system.git
-cd campus-library-management-system
 npm install
 ```
 
 ### Environment Variables
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` and fill in your credentials:
 
 ```env
 PORT=4000
-JWT_SECRET=your_secret_signing_key_here
 NODE_ENV=development
+JWT_SECRET=your_secret_signing_key_here
 
-DB_HOST=localhost
-DB_USER=your_mysql_user
-DB_PASSWORD=your_mysql_password
-DB_NAME=library_management_system
+DATABASE_URL=postgresql://user:password@ep-example.region.aws.neon.tech/neondb?sslmode=require
 
-EMAIL_HOST=smtp.example.com
-EMAIL_PORT=587
-EMAIL_USER=your_email@example.com
-EMAIL_PASSWORD=your_email_password
+STORAGE_PROVIDER=cloudinary
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+RESEND_API_KEY=re_your_api_key
+RESEND_FROM=College Library <onboarding@resend.dev>
 ```
 
 ### Database Setup
 
-Run the SQL schema (tables: `admins`, `staffs`, `students`, `books`, `borrow_requests`,
-`borrow_history`, `email_logs`, `activity_logs`) against your MySQL instance, then run:
-
-```sql
-ALTER TABLE borrow_history
-  ADD COLUMN receipt_reference VARCHAR(255) NULL,
-  ADD COLUMN receipt_submitted_at DATETIME NULL;
-
-ALTER TABLE borrow_history
-  MODIFY COLUMN status ENUM(
-    'borrowed',
-    'overdue',
-    'returned',
-    'lost_pending_admin',
-    'damaged_pending_admin',
-    'lost_resolved',
-    'damaged_resolved',
-    'lost_receipt_submitted',
-    'damaged_receipt_submitted'
-  ) NOT NULL;
-```
+Tables and indexes (`admins`, `staffs`, `students`, `books`, `borrow_requests`, `borrow_history`, `email_logs`, `activity_logs`) are created automatically on server startup by `ensureSchema()` in `src/db/schema.ts`.
 
 ### Run
 
@@ -110,21 +86,32 @@ Change this password after first login.
 ## Project Structure
 
 ```
-├── server.ts                  # Express server & API routes
+├── server.ts                      # Express server entry & Vite/static serving
 ├── src/
+│   ├── constants.ts               # Shared departments, categories, and business limits
+│   ├── types.ts                   # Shared TypeScript types
 │   ├── db/
-│   │   └── dbManager.ts       # MySQL read/write layer
-│   ├── types.ts                # Shared TypeScript types
+│   │   ├── connection.ts          # pg connection pool & transaction helper
+│   │   ├── schema.ts              # Idempotent PostgreSQL DDL schema & indexes
+│   │   └── dbManager.ts           # Targeted SQL queries & transactional domain ops
+│   ├── middleware/
+│   │   └── auth.ts                # JWT verification & role guards
+│   ├── routes/
+│   │   ├── authRoutes.ts          # Student, Staff, Admin auth & /me
+│   │   ├── bookRoutes.ts          # Catalog search & CRUD
+│   │   ├── requestRoutes.ts       # Borrow request submit/approve/reject
+│   │   ├── historyRoutes.ts       # Loans, lost/damaged, receipts & returns
+│   │   └── adminRoutes.ts         # Stats, reports, users, emails & reminders
 │   ├── utils/
-│   │   └── mailer.ts           # Email notification utility
-│   ├── api.ts                  # Frontend API client
-│   ├── StudentDashboard.tsx
-│   ├── StaffDashboard.tsx
-│   ├── AdminDashboard.tsx
-│   └── LandingPage.tsx         # Login/registration for all roles
-└── dist/                        # Production build output
+│   │   ├── api.ts                 # Frontend API client
+│   │   ├── fileHelpers.ts         # Client-side image validation & Data URL reader
+│   │   ├── mailer.ts              # Resend / SMTP / DB outbox email dispatcher
+│   │   └── storage.ts             # Cloudinary / local media storage adapter
+│   └── components/
+│       ├── LandingPage.tsx
+│       ├── StudentDashboard.tsx
+│       ├── StaffDashboard.tsx
+│       ├── AdminDashboard.tsx
+│       └── UsersPanel.tsx
+└── dist/                          # Production build output
 ```
-
-## License
-
-This project is provided as-is for educational and institutional use.

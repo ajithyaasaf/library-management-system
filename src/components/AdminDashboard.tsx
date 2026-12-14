@@ -9,7 +9,9 @@ import {
   PieChart, Pie, Cell 
 } from 'recharts';
 import { api, clearToken } from '../utils/api';
-import { Book as BookType, BorrowRequest, BorrowHistory, Student, DashboardStats } from '../types';
+import { BOOK_CATEGORIES } from '../constants';
+import { Book as BookType, DashboardStats } from '../types';
+import UsersPanel from './UsersPanel';
 interface AdminDashboardProps {
   admin: any;
   onLogout: () => void;
@@ -45,7 +47,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
   const [publisher, setPublisher] = useState('');
-  const [category, setCategory] = useState('Computer');
+  const [category, setCategory] = useState<string>(BOOK_CATEGORIES[3]);
   const [isbn, setIsbn] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [shelf, setShelf] = useState('');
@@ -59,12 +61,13 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
     setLoading(true);
     setError('');
     try {
-      const [statsRes, booksRes, requestsRes, loansRes, studentsRes, reportsRes] = await Promise.all([
+      const [statsRes, booksRes, requestsRes, loansRes, studentsRes, staffsRes, reportsRes] = await Promise.all([
         api.getStats(),
         api.getBooks(),
         api.getRequests(),
         api.getHistory(),
         api.getStudents(),
+        api.getStaffs(),
         api.getReports()
       ]);
 
@@ -73,6 +76,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
       setRequests(requestsRes);
       setLoans(loansRes);
       setStudents(studentsRes);
+      setStaffList(staffsRes);
       setReports(reportsRes);
     } catch (err: any) {
       setError(err.message || 'Failed to sync administrator data panels.');
@@ -196,9 +200,19 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
 
   // Export report to CSV
   const handleExportCSV = () => {
+    const csvEscape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const csvContent = "data:text/csv;charset=utf-8," 
       + ["Book ID,Title,Author,Category,Shelf,ISBN,Total,Available"].join(",") + "\n"
-      + books.map(b => `"${b.book_id}","${b.book_title}","${b.author}","${b.category}","${b.shelf_number}","${b.ISBN}",${b.total_quantity},${b.available_quantity}`).join("\n");
+      + books.map(b => [
+          csvEscape(b.book_id),
+          csvEscape(b.book_title),
+          csvEscape(b.author),
+          csvEscape(b.category),
+          csvEscape(b.shelf_number),
+          csvEscape(b.ISBN),
+          b.total_quantity,
+          b.available_quantity
+        ].join(",")).join("\n");
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
@@ -224,7 +238,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
   const handleResolveLostDamaged = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resolveItem) return;
-    if (settlementAmount <= 0) {
+    if (settlementAmount < 0 || Number.isNaN(settlementAmount)) {
       setError('Please enter a valid fine amount.');
       return;
     }
@@ -259,7 +273,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
   const COLORS = ['#2563eb', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#3b82f6'];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans" id="admin-dashboard">
+    <div className="flex-1 bg-slate-50 flex flex-col font-sans" id="admin-dashboard">
       
       {/* Header Bar */}
       <header className="bg-white border-b border-slate-200 text-slate-800 sticky top-0 z-30 shadow-sm">
@@ -295,72 +309,81 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
       </header>
 
       {/* Main Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         
         {/* Navigation Selector Tabs */}
-        <div className="bg-white p-1 rounded-xl border border-slate-200 shadow-sm flex flex-wrap" id="admin-tab-bar">
+        <div className="bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex overflow-x-auto no-scrollbar gap-1" id="admin-tab-bar">
           <button
             onClick={() => setActiveTab('stats')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'stats' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <BarChart2 className="w-4 h-4" />
+            <BarChart2 className="w-4 h-4 shrink-0" />
             Dashboard Stats
           </button>
           <button
             onClick={() => setActiveTab('books')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'books' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <Book className="w-4 h-4" />
+            <Book className="w-4 h-4 shrink-0" />
             Manage Books
           </button>
           <button
             onClick={() => setActiveTab('requests')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all relative ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'requests' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <ClipboardCheck className="w-4 h-4" />
+            <ClipboardCheck className="w-4 h-4 shrink-0" />
             Borrow Requests
             {requests.filter(r => r.status === 'pending').length > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-5 h-5 bg-blue-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${activeTab === 'requests' ? 'bg-white text-blue-600' : 'bg-blue-600 text-white'}`}>
                 {requests.filter(r => r.status === 'pending').length}
               </span>
             )}
           </button>
           <button
             onClick={() => setActiveTab('loans')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'loans' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <History className="w-4 h-4" />
+            <History className="w-4 h-4 shrink-0" />
             Active Loans & History
           </button>
           <button
             onClick={() => setActiveTab('lost')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all relative ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'lost' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <AlertTriangle className="w-4 h-4" />
-            Lost/Damaged Reports
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Lost/Damaged
             {loans.filter((l: any) => l.status === 'lost_pending_admin' || l.status === 'damaged_pending_admin').length > 0 && (
-              <span className="absolute top-1.5 right-1.5 w-5 h-5 bg-rose-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className={`px-1.5 py-0.5 text-[10px] font-bold rounded-full ${activeTab === 'lost' ? 'bg-white text-rose-600' : 'bg-rose-600 text-white'}`}>
                 {loans.filter((l: any) => l.status === 'lost_pending_admin' || l.status === 'damaged_pending_admin').length}
               </span>
             )}
           </button>
           <button
+            onClick={() => setActiveTab('students')}
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+              activeTab === 'students' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
+            }`}
+          >
+            <Users className="w-4 h-4 shrink-0" />
+            Users Directory
+          </button>
+          <button
             onClick={() => setActiveTab('logs')}
-            className={`flex-1 min-w-[120px] flex items-center justify-center gap-2 py-3 text-xs font-semibold rounded-lg transition-all ${
+            className={`shrink-0 lg:flex-1 whitespace-nowrap flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs font-semibold rounded-lg transition-all ${
               activeTab === 'logs' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-500 hover:text-slate-950 hover:bg-slate-50'
             }`}
           >
-            <Activity className="w-4 h-4" />
+            <Activity className="w-4 h-4 shrink-0" />
             Activity Logs
           </button>
         </div>
@@ -455,17 +478,17 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 <h4 className="font-bold text-sm">Automated Library Scanners</h4>
                 <p className="text-xs text-slate-400 mt-1">Audit outstanding loans, update accrued overdues, and send email return notifications automatically.</p>
               </div>
-              <div className="flex gap-3">
+              <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 w-full md:w-auto">
                 <button
                   onClick={handleTriggerScanner}
-                  className="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 text-xs rounded-xl transition-all flex items-center gap-1.5"
+                  className="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2.5 sm:py-2 text-xs rounded-xl transition-all flex items-center justify-center gap-1.5"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Run Daily Overdue Audit
                 </button>
                 <button
                   onClick={handleExportCSV}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold px-4 py-2 text-xs rounded-xl transition-all flex items-center gap-1.5"
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-semibold px-4 py-2.5 sm:py-2 text-xs rounded-xl transition-all flex items-center justify-center gap-1.5"
                 >
                   <FileSpreadsheet className="w-4 h-4" />
                   Export Books Stock (CSV)
@@ -499,10 +522,10 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
               {/* Chart 2: Books by Category */}
               <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
                 <h3 className="font-bold text-slate-900 text-sm mb-4 font-sans">Books by Category (Available Stock)</h3>
-                <div className="h-64 flex flex-col justify-center">
+                <div className="min-h-64 flex flex-col justify-center">
                   {reports?.chartsData?.booksAvailableByCategory?.length > 0 ? (
-                    <div className="flex items-center justify-around">
-                      <div className="w-40 h-40">
+                    <div className="flex flex-col sm:flex-row items-center justify-around gap-4">
+                      <div className="w-40 h-40 shrink-0">
                         <ResponsiveContainer width="100%" height="100%">
                           <PieChart>
                             <Pie
@@ -564,7 +587,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                   setTitle('');
                   setAuthor('');
                   setPublisher('');
-                  setCategory('Computer Science');
+                  setCategory(BOOK_CATEGORIES[3]);
                   setIsbn('');
                   setQuantity(1);
                   setShelf('');
@@ -579,8 +602,47 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
               </button>
             </div>
 
+            {/* Books Management Mobile Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredBooks.map((book) => (
+                <div key={book.book_id} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-900 block">{book.book_title}</span>
+                      <span className="text-[11px] text-slate-500">{book.author} • {book.publisher}</span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 text-[10px] rounded-md font-medium shrink-0">{book.category}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>Shelf: <strong className="text-blue-600">{book.shelf_number || '—'}</strong></span>
+                    <span className="font-mono text-slate-500">{book.ISBN || 'No ISBN'}</span>
+                    <span className="font-bold">
+                      {book.total_quantity} /{' '}
+                      <span className={book.available_quantity > 0 ? 'text-emerald-600' : 'text-rose-500'}>
+                        {book.available_quantity} avail
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      onClick={() => startEditBook(book)}
+                      className="flex-1 py-1.5 px-3 bg-blue-50 text-blue-600 font-semibold rounded-lg flex items-center justify-center gap-1.5"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" /> Edit
+                    </button>
+                    <button
+                      onClick={() => handleDeleteBook(book.book_id)}
+                      className="flex-1 py-1.5 px-3 bg-rose-50 text-rose-600 font-semibold rounded-lg flex items-center justify-center gap-1.5"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" /> Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             {/* Books Management Table */}
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-100/50 border-b border-slate-200 text-slate-500 text-[10px] uppercase font-bold tracking-wider">
@@ -666,7 +728,44 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 <p className="text-xs font-semibold text-slate-700">All requests processed! No pending items.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {requests.filter(r => r.status === 'pending').map((reqItem) => (
+                  <div key={reqItem.request_id} className="p-4 space-y-2.5 text-xs">
+                    <div>
+                      <span className="font-bold text-slate-900 block">{reqItem.book_title}</span>
+                      <span className="text-[11px] text-slate-500">
+                        {reqItem.requester_role === 'staff' ? reqItem.staff_name : reqItem.student_name} (
+                        {reqItem.requester_role === 'staff' ? reqItem.staff_email : reqItem.student_register})
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                      <span>Requested: <strong className="text-slate-700">{reqItem.request_date}</strong></span>
+                      <span>Period: <strong className="text-blue-600">{reqItem.borrow_date} → {reqItem.return_date}</strong></span>
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        onClick={() => handleApproveRequest(reqItem.request_id)}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1"
+                      >
+                        <Check className="w-3.5 h-3.5" /> Approve
+                      </button>
+                      <button
+                        onClick={() => {
+                          setRejectionRequest(reqItem);
+                          setRemark('');
+                          setError('');
+                        }}
+                        className="flex-1 bg-rose-500 hover:bg-rose-600 text-white font-semibold py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1"
+                      >
+                        <X className="w-3.5 h-3.5" /> Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
@@ -720,6 +819,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}
@@ -738,7 +838,54 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 <p className="text-xs font-medium">No borrowing records registered yet.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {loans.map((loan) => (
+                  <div key={loan.borrow_id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-900 block">{loan.book_title}</span>
+                        <span className="text-[11px] text-slate-500">
+                          {loan.requester_role === 'staff' ? loan.staff_name : loan.student_name} •{' '}
+                          {loan.requester_role === 'staff' ? loan.staff_email : loan.student_register}
+                        </span>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase shrink-0 ${
+                        loan.status === 'borrowed' ? 'bg-blue-100 text-blue-800' :
+                        loan.status === 'returned' ? 'bg-slate-100 text-slate-700' :
+                        loan.status === 'lost_receipt_submitted' || loan.status === 'damaged_receipt_submitted' ? 'bg-amber-100 text-amber-800' :
+                        'bg-rose-100 text-rose-800'
+                      }`}>
+                        {loan.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                      <span>Borrowed: <strong className="text-slate-700">{loan.borrow_date}</strong></span>
+                      <span>Due: <strong className="text-slate-700">{loan.due_date}</strong></span>
+                      {loan.returned_date && <span>Returned: <strong className="text-slate-700">{loan.returned_date}</strong></span>}
+                    </div>
+                    {loan.status === 'borrowed' || loan.status === 'overdue' ? (
+                      <button
+                        onClick={() => handleProcessReturn(loan.borrow_id)}
+                        className="w-full bg-slate-900 hover:bg-rose-600 text-white font-bold py-2 px-3 rounded-lg text-xs transition-all"
+                      >
+                        Mark Returned
+                      </button>
+                    ) : loan.status === 'lost_receipt_submitted' || loan.status === 'damaged_receipt_submitted' ? (
+                      <button
+                        onClick={() => handleProcessReturn(loan.borrow_id)}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition-all"
+                      >
+                        Verify & Finalize
+                      </button>
+                    ) : loan.status === 'returned' ? (
+                      <span className="block text-[11px] text-slate-400 italic">Fine paid: ₹{loan.fine}</span>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
@@ -810,6 +957,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}
@@ -828,7 +976,52 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 <p className="text-xs font-medium">No lost or damaged book reports on file.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="md:hidden divide-y divide-slate-100">
+                {loans
+                  .filter((l: any) => ['lost_pending_admin', 'damaged_pending_admin', 'lost_resolved', 'damaged_resolved', 'lost_receipt_submitted', 'damaged_receipt_submitted'].includes(l.status))
+                  .map((loan: any) => (
+                    <div key={loan.borrow_id} className="p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900 block">{loan.book_title}</span>
+                          <span className="text-[11px] text-slate-500">
+                            {loan.requester_role === 'student' ? loan.student_name : loan.staff_name} ({loan.requester_role})
+                          </span>
+                        </div>
+                        <span className="px-2 py-0.5 bg-rose-50 text-rose-700 text-[10px] rounded-md font-bold uppercase shrink-0">
+                          {loan.status.includes('damaged') ? 'Damaged' : 'Lost'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">{loan.lost_or_damaged_reason || '—'}</p>
+                      {loan.status === 'lost_pending_admin' || loan.status === 'damaged_pending_admin' ? (
+                        <button
+                          onClick={() => {
+                            setResolveItem(loan);
+                            setSettlementAmount(0);
+                            setSettlementMessage("We're sorry for the inconvenience caused.");
+                            setError('');
+                            setSuccess('');
+                          }}
+                          className="w-full bg-slate-900 hover:bg-blue-600 text-white font-bold py-2 px-3 rounded-lg text-xs"
+                        >
+                          Set Fine
+                        </button>
+                      ) : loan.status === 'lost_resolved' || loan.status === 'damaged_resolved' ? (
+                        <span className="block text-[11px] text-slate-400 italic">Fine: ₹{loan.settlement_amount} — awaiting payment receipt</span>
+                      ) : (
+                        <button
+                          onClick={() => handleProcessReturn(loan.borrow_id)}
+                          className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-3 rounded-lg text-xs"
+                        >
+                          Verify & Finalize Return
+                        </button>
+                      )}
+                    </div>
+                  ))}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
@@ -890,9 +1083,9 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                                   <span className="text-[10px] text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded">Salary Deduction Requested</span>
                                 ) : loan.payment_method === 'sem_fees' ? (
                                   <span className="text-[10px] text-blue-600 font-semibold bg-blue-50 px-2 py-0.5 rounded">Added to Semester Fees</span>
-                                ) : loan.receipt_reference && loan.receipt_reference.startsWith('data:image') ? (
+                                ) : loan.receipt_reference && (loan.receipt_reference.startsWith('data:image') || loan.receipt_reference.startsWith('http') || loan.receipt_reference.startsWith('/uploads/')) ? (
                                   <div className="w-16 h-16 rounded-lg overflow-hidden border border-slate-200 cursor-pointer" title="Click to view receipt photo"
-                                    onClick={() => window.open(loan.receipt_reference, '_blank')}>
+                                    onClick={() => window.open(loan.receipt_reference, '_blank', 'noopener,noreferrer')}>
                                     <img src={loan.receipt_reference} alt="Receipt" className="w-full h-full object-cover" />
                                   </div>
                                 ) : (
@@ -914,65 +1107,14 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
         )}
 
-        {/* --- VIEW 5: College Students --- */}
+        {/* --- VIEW 5: College Students & Staff Directory --- */}
         {activeTab === 'students' && (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-slate-100 bg-slate-50/50">
-              <h3 className="font-bold text-slate-900 text-sm">Registered Students Directory</h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">Official database of active students, tracking borrowings count, outstanding items, and fine logs.</p>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="bg-slate-100 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px] font-bold">
-                    <th className="p-4">Student Details</th>
-                    <th className="p-4">Department / Year</th>
-                    <th className="p-4">Official Contact</th>
-                    <th className="p-4 text-center">Total Borrows</th>
-                    <th className="p-4 text-center">Active Loans</th>
-                    <th className="p-4 text-center">Accumulated Fines</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {students.map((std) => (
-                    <tr key={std.student_id} className="hover:bg-slate-50/30">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-[11px] font-bold text-slate-700 shadow-inner">
-                            {(std.name || 'ST').split(' ').map((word: string) => word[0]).slice(0, 2).join('').toUpperCase()}
-                          </div>
-                          <div>
-                            <span className="font-bold text-slate-900 text-xs block">{std.name}</span>
-                            <span className="text-[10px] text-blue-600 font-bold uppercase">{std.register_number}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4 font-semibold text-slate-700">
-                        {std.department} <p className="text-[10px] text-slate-400 font-normal">{std.year}</p>
-                      </td>
-                      <td className="p-4 text-slate-500 font-medium">
-                        {std.email} <p className="text-[10px] text-slate-400 font-normal">{std.phone || 'No Phone'}</p>
-                      </td>
-                      <td className="p-4 text-center text-xs font-bold text-slate-700">{std.totalBorrowCount}</td>
-                      <td className="p-4 text-center text-xs">
-                        <span className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${std.activeBorrowCount > 0 ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-400'}`}>
-                          {std.activeBorrowCount} active
-                        </span>
-                      </td>
-                      <td className={`p-4 text-center font-bold text-xs ${std.totalFines > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                        ₹${std.totalFines}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <UsersPanel students={students} staffList={staffList} />
         )}
 
         {/* --- VIEW 6: Logs Feed (Administrative Audit & Email Outbox) --- */}
@@ -1045,7 +1187,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
             <p className="text-[11px] text-slate-500 mb-4">Input physical catalog parameters. QR codes and stock status are auto-generated.</p>
 
             <form onSubmit={handleSaveBook} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 mb-1">BOOK TITLE *</label>
                   <input
@@ -1071,7 +1213,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 mb-1">PUBLISHER</label>
                   <input
@@ -1090,19 +1232,14 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   >
-                    <option>Tamil</option>
-                    <option>English</option>
-                    <option>Mathematics</option>
-                    <option>Computer</option>
-                    <option>Commerce</option>
-                    <option>Science</option>
-                    <option>History</option>
-                    <option>Economics</option>
+                    {BOOK_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 mb-1">ISBN CODE *</label>
                   <input
@@ -1128,7 +1265,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 mb-1">TOTAL QUANTITY IN STOCK *</label>
                   <input
@@ -1142,12 +1279,12 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-500 mb-1"></label>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">BOOK COVER URL (OPTIONAL)</label>
                   <input
                     type="url"
                     value={cover}
                     onChange={(e) => setCover(e.target.value)}
-                    placeholder=""
+                    placeholder="https://example.com/cover.jpg"
                     className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                 </div>
@@ -1156,7 +1293,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
               {/* Extras: Visual QR and Barcode rendering previews */}
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
                 <span className="block text-[9px] font-bold text-slate-400 uppercase tracking-wider">Librarian Visual previews</span>
-                <div className="flex items-center justify-around gap-4 pt-1">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-around gap-3 pt-1">
                   <div className="flex items-center gap-1.5 bg-white p-2 rounded-lg border border-slate-200 text-[10px] font-semibold text-slate-700">
                     <QrCode className="w-5 h-5 text-blue-600" />
                     <span>QR: {isbn || 'ISBN-SHELF'}</span>
@@ -1247,7 +1384,7 @@ const [activeTab, setActiveTab] = useState<'stats' | 'books' | 'requests' | 'loa
                 <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase">Fine Amount (₹) *</label>
                 <input
                   type="number"
-                  min="1"
+                  min="0"
                   required
                   value={settlementAmount}
                   onChange={(e) => setSettlementAmount(Number(e.target.value))}

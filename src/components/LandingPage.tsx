@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
-import { BookOpen, User, ShieldCheck, Mail, Phone, Lock, Calendar, ClipboardList, BookMarked, Landmark } from 'lucide-react';
+import { BookOpen, User, ShieldCheck, Mail, Phone, Lock, Calendar, ClipboardList, BookMarked, Landmark, Zap } from 'lucide-react';
 import { api, setToken } from '../utils/api';
+import {
+  UG_DEPARTMENTS,
+  PG_DEPARTMENTS,
+  STAFF_SELECTABLE_DEPARTMENTS,
+} from '../constants';
 
 interface LandingPageProps {
   onLoginSuccess: (user: any) => void;
@@ -20,12 +25,12 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
   const [staffLevel, setStaffLevel] = useState<'UG' | 'PG'>('UG');
-  const [staffDepartment, setStaffDepartment] = useState('B.Sc IT')
+  const [staffDepartment, setStaffDepartment] = useState<string>(STAFF_SELECTABLE_DEPARTMENTS[1]);
   
   const [registerNum, setRegisterNum] = useState('');
 
   const [studentName, setStudentName] = useState('');
-  const [department, setDepartment] = useState('B.Sc IT');
+  const [department, setDepartment] = useState<string>(UG_DEPARTMENTS[0]);
   const [studentLevel, setStudentLevel] = useState<'UG' | 'PG'>('UG');
   const [year, setYear] = useState('First Year');
 
@@ -129,12 +134,47 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
     }
   };
 
+  const handleDevQuickLogin = async (role: 'student' | 'staff' | 'admin') => {
+    setError('');
+    setSuccess('');
+    setLoading(true);
+    try {
+      const res = await api.devLogin(role);
+      setToken(res.token);
+      setSuccess(`Dev ${role} login successful! Opening portal...`);
+      setTimeout(() => {
+        onLoginSuccess(res.user);
+      }, 300);
+    } catch (err: any) {
+      setError(err.message || 'Dev quick login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const renderDevQuickLogin = (role: 'student' | 'staff' | 'admin', label: string) => {
+    if (!import.meta.env.DEV) return null;
+    return (
+      <div className="pt-4 mt-4 border-t border-slate-100">
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => handleDevQuickLogin(role)}
+          className="w-full bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold py-2.5 px-3 rounded-xl transition-all text-xs flex items-center justify-center gap-2"
+        >
+          <Zap className="w-4 h-4 text-amber-600" />
+          {label}
+        </button>
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4 md:p-8" id="landing-page">
-      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden grid md:grid-cols-12 min-h-[600px]">
+    <div className="flex-1 flex items-center justify-center bg-slate-50 p-3 sm:p-6 md:p-8" id="landing-page">
+      <div className="w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden grid grid-cols-1 md:grid-cols-12 md:min-h-[600px]">
         
         {/* Left Side: Branding Banner */}
-        <div className="md:col-span-5 bg-slate-900 p-8 flex flex-col justify-between text-white relative overflow-hidden">
+        <div className="md:col-span-5 bg-slate-900 p-6 sm:p-8 flex flex-col justify-between text-white relative overflow-hidden">
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(37,99,235,0.15),transparent_50%)]" />
           
           <div className="relative z-10">
@@ -149,16 +189,16 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
             </div>
           </div>
 
-          <div className="my-12 relative z-10">
-            <h1 className="text-3xl font-extrabold tracking-tight mb-4">
+          <div className="my-6 md:my-12 relative z-10">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-3 sm:mb-4">
               Library <br />
               <span className="text-blue-400">Management</span> System
             </h1>
-            <p className="text-sm text-slate-300 leading-relaxed max-w-sm">
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-sm">
               Access college textbooks, check live physical shelf availability, submit book requests, and view outstanding dues. All in one unified portal.
             </p>
             
-            <div className="mt-8 space-y-4">
+            <div className="mt-5 md:mt-8 space-y-2.5 sm:space-y-4">
               <div className="flex items-center gap-3 text-xs text-slate-300">
                 <div className="w-2 h-2 rounded-full bg-emerald-500" />
                 <span>Instant Online Borrow Requests</span>
@@ -181,10 +221,10 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
         </div>
 
         {/* Right Side: Active Forms */}
-        <div className="md:col-span-7 p-6 md:p-10 flex flex-col justify-center bg-white">
+        <div className="md:col-span-7 p-5 sm:p-8 md:p-10 flex flex-col justify-center bg-white">
           
           {/* Module Tab Selector */}
-          <div className="flex bg-slate-100 p-1.5 rounded-xl mb-8" id="role-tab-selector">
+          <div className="flex bg-slate-100 p-1 sm:p-1.5 rounded-xl mb-6 sm:mb-8 gap-1" id="role-tab-selector">
             <button
               onClick={() => {
                 setActiveTab('student');
@@ -192,14 +232,14 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 setError('');
                 setSuccess('');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                 activeTab === 'student'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-950'
               }`}
             >
-              <User className="w-4 h-4" />
-              Student Portal
+              <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Student<span className="hidden sm:inline"> Portal</span></span>
             </button>
             <button
               onClick={() => {
@@ -208,14 +248,14 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 setError('');
                 setSuccess('');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                 activeTab === 'admin'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-950'
               }`}
             >
-              <ShieldCheck className="w-4 h-4" />
-              Admin Portal
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Admin<span className="hidden sm:inline"> Portal</span></span>
             </button>
             <button
               onClick={() => {
@@ -224,14 +264,14 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 setError('');
                 setSuccess('');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 text-xs font-semibold rounded-lg transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2 text-[11px] sm:text-xs font-semibold rounded-lg transition-all whitespace-nowrap ${
                 activeTab === 'staff'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-500 hover:text-slate-950'
               }`}
             >
-              <User className="w-4 h-4" />
-              Staff Portal
+              <User className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span>Staff<span className="hidden sm:inline"> Portal</span></span>
             </button>
           </div>
 
@@ -266,7 +306,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
               {isRegister ? (
                 /* Registration Form */
                 <form onSubmit={handleStudentRegister} className="space-y-4" id="register-form">
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
 
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">REGISTER NUMBER *</label>
@@ -299,7 +339,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">DEPARTMENT *</label>
                       <select
@@ -307,25 +347,9 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                         onChange={(e) => setDepartment(e.target.value)}
                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                       >
-                        {studentLevel === 'UG' ? (
-                          <>
-                            <option>B.Sc IT</option>
-                            <option>B.Sc CS</option>
-                            <option>B.Sc CSDA</option>
-                            <option>B.Sc AIML</option>
-                            <option>B.Sc CSHM</option>
-                            <option>B.Com CA</option>
-                            <option>B.Com PA</option>
-                            <option>B.Com</option>
-                            <option>BBA CA</option>
-                          </>
-                        ) : (
-                          <>
-                            <option>MBA</option>
-                            <option>M.Sc</option>
-                            <option>M.COM</option>
-                          </>
-                        )}
+                        {(studentLevel === 'UG' ? UG_DEPARTMENTS : PG_DEPARTMENTS).map((dept) => (
+                          <option key={dept} value={dept}>{dept}</option>
+                        ))}
                       </select>
                     </div>
 
@@ -336,6 +360,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                         onChange={(e) => {
                           const next = e.target.value as 'UG' | 'PG';
                           setStudentLevel(next);
+                          setDepartment(next === 'UG' ? UG_DEPARTMENTS[0] : PG_DEPARTMENTS[0]);
                           setYear('First Year');
                         }}
                         className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
@@ -374,7 +399,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">PHONE NUMBER</label>
                       <div className="relative">
@@ -480,6 +505,8 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                       New to library? Register your student profile
                     </button>
                   </div>
+
+                  {renderDevQuickLogin('student', 'Dev Quick Login — Student (CS202601)')}
                 </form>
               )}
             </div>
@@ -505,7 +532,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                       required
                       value={staffEmail}
                       onChange={(e) => setStaffEmail(e.target.value)}
-                      placeholder="e.g. staff@college.edu"
+                      placeholder="e.g. name@sankara.ac.in"
                       className="w-full pl-9 pr-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     />
                   </div>
@@ -517,19 +544,9 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                       onChange={(e) => setStaffDepartment(e.target.value)}
                       className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     >
-                      <option>B.Sc CSDA</option>
-                      <option>B.Sc IT</option>
-                      <option>B.Sc AIML</option>
-                      <option>B.Sc CS</option>
-                      <option>B.Com CA</option>
-                      <option>B.Com PA</option>
-                      <option>B.Com IT</option>
-                      <option>B.Com</option>
-                      <option>BBA CA</option>
-                      <option>Catering</option>
-                      <option>MBA</option>
-                      <option>M.Sc</option>
-                      <option>M.COM</option>
+                      {STAFF_SELECTABLE_DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>{dept}</option>
+                      ))}
                     </select>
                     <p className="text-[10px] text-slate-400 mt-1">Department is saved to your staff profile automatically.</p>
                   </div>
@@ -557,6 +574,8 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 >
                   {loading ? 'Authenticating Staff...' : 'Staff Sign In'}
                 </button>
+
+                {renderDevQuickLogin('staff', 'Dev Quick Login — Staff (librarystaff@sankara.ac.in)')}
               </form>
             </div>
           )}
@@ -609,6 +628,8 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 >
                   {loading ? 'Authenticating Admin...' : 'Secure Admin Sign In'}
                 </button>
+
+                {renderDevQuickLogin('admin', 'Dev Quick Login — Admin (sankaralibraryadmin@sankara.ac.in)')}
               </form>
             </div>
           )}

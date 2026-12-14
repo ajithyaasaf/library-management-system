@@ -1,10 +1,14 @@
 import nodemailer from 'nodemailer';
-import { readDb, writeDb, generateId } from '../db/dbManager';
+import { Resend } from 'resend';
+import { createEmailLog } from '../db/dbManager';
 import { EmailLog } from '../types';
 
 /**
- * Sends a notification email.
- * Falls back to logging to database if SMTP environment variables are missing.
+ * Sends a notification email and records it in the PostgreSQL email_logs outbox.
+ * Delivery priority:
+ * 1. Resend API (RESEND_API_KEY)
+ * 2. Gmail SMTP via Nodemailer (SMTP_USER / SMTP_PASS or EMAIL_USER / EMAIL_PASSWORD)
+ * 3. Database outbox + console log only
  */
 export async function sendNotificationEmail(
   toEmail: string,
@@ -12,54 +16,65 @@ export async function sendNotificationEmail(
   body: string,
   type: EmailLog['type']
 ): Promise<boolean> {
-  const smtpUser = process.env.SMTP_USER;
-  const smtpPass = process.env.SMTP_PASS;
-
   console.log(`[Email Alert] To: ${toEmail} | Subject: ${subject}`);
-  console.log(`[Email Content] ${body}`);
 
-  // Save the mail to local database outbox
   try {
-    const db = await readDb();
-    const newLog: EmailLog = {
-      log_id: generateId('eml'),
-      to_email: toEmail,
-      subject,
-      body,
-      sent_date: new Date().toISOString(),
-      type
-    };
-    db.emailLogs.unshift(newLog); // Put recent emails first
-    await writeDb(db);
+    await createEmailLog({ to_email: toEmail, subject, body, type });
   } catch (error) {
-    console.error('Failed to log email to database:', error);
+    console.error('[Email Outbox] Failed to log email to PostgreSQL:', error);
   }
 
-  // If credentials are configured, send the actual email
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    try {
+      const resend = new Resend(resendKey);
+      const from = process.env.RESEND_FROM?.trim() || 'College Library <onboarding@resend.dev>';
+      const { error } = await resend.emails.send({
+        from,
+        to: [toEmail],
+        subject,
+        text: body,
+      });
+
+      if (error) {
+        console.error('[Resend] API returned error:', error.message);
+        return false;
+      }
+      console.log(`[Resend] Sent email to ${toEmail}`);
+      return true;
+    } catch (error) {
+      console.error('[Resend] Failed to dispatch email:', error);
+      return false;
+    }
+  }
+
+  const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER;
+  const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASSWORD;
+
   if (smtpUser && smtpPass) {
     try {
       const transporter = nodemailer.createTransport({
         service: 'gmail',
         auth: {
           user: smtpUser,
-          pass: smtpPass
-        }
+          pass: smtpPass,
+        },
       });
 
       await transporter.sendMail({
         from: `"College Library" <${smtpUser}>`,
         to: toEmail,
         subject,
-        text: body
+        text: body,
       });
-      console.log(`[SMTP] Successfully sent real email to ${toEmail}`);
+      console.log(`[SMTP] Successfully sent email to ${toEmail}`);
       return true;
     } catch (error) {
-      console.error('[SMTP ERROR] Failed to send actual email:', error);
+      console.error('[SMTP] Failed to send email:', error);
       return false;
     }
-  } else {
-    console.log('[SMTP] Skipping actual SMTP send: SMTP_USER or SMTP_PASS not set in environment.');
-    return true;
   }
+
+  console.log('[Mailer] No RESEND_API_KEY or SMTP credentials configured; logged to DB outbox only.');
+  return true;
 }
