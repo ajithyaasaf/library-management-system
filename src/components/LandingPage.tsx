@@ -182,7 +182,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                 <Landmark className="w-6 h-6 text-blue-400" />
               </div>
               <div>
-                <span className="font-bold tracking-tight text-lg text-white">SANKARA COLLEGE</span>
+                <span className="font-bold tracking-tight text-lg text-white">AMERICAN COLLEGE</span>
                 <p className="text-[10px] tracking-widest text-blue-300 font-semibold">LIBRARY MANAGEMENT SYSTEM</p>
               </div>
             </div>
@@ -531,7 +531,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                       required
                       value={staffEmail}
                       onChange={(e) => setStaffEmail(e.target.value)}
-                      placeholder="e.g. name@sankara.ac.in"
+                      placeholder="e.g. anand@americancollege.edu"
                       className="w-full pl-9 pr-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     />
                   </div>
@@ -574,7 +574,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                   {loading ? 'Authenticating Staff...' : 'Staff Sign In'}
                 </button>
 
-                {renderDevQuickLogin('staff', 'Dev Quick Login — Staff (librarystaff@sankara.ac.in)')}
+                {renderDevQuickLogin('staff', 'Quick Login — Staff (Anand)')}
               </form>
             </div>
           )}
@@ -599,7 +599,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                           required
                           value={username}
                           onChange={(e) => setUsername(e.target.value)}
-                      placeholder="e.g. sankaralibraryadmin@sankara.ac.in"
+                      placeholder="e.g. libraryadmin@americancollege.edu"
                       className="w-full pl-9 pr-3 py-2.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
                     />
                   </div>
@@ -628,7 +628,7 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
                   {loading ? 'Authenticating Admin...' : 'Secure Admin Sign In'}
                 </button>
 
-                {renderDevQuickLogin('admin', 'Dev Quick Login — Admin (sankaralibraryadmin@sankara.ac.in)')}
+                {renderDevQuickLogin('admin', 'Quick Login — Admin (libraryadmin@americancollege.edu)')}
               </form>
             </div>
           )}

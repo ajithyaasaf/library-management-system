@@ -66,10 +66,10 @@ export async function initDb(): Promise<void> {
     const hashedAdminPassword = bcrypt.hashSync('sanlib', bcrypt.genSaltSync(10));
     await pool.query(
       'INSERT INTO admins (admin_id, username, password) VALUES ($1, $2, $3) ON CONFLICT (username) DO NOTHING',
-      ['adm_1', 'sankaralibraryadmin@sankara.ac.in', hashedAdminPassword]
+      ['adm_1', 'libraryadmin@americancollege.edu', hashedAdminPassword]
     );
     await logAdminActivity(
-      'sankaralibraryadmin@sankara.ac.in',
+      'libraryadmin@americancollege.edu',
       'System Initialized',
       'Library management database initialized on PostgreSQL.'
     );
@@ -82,7 +82,7 @@ export async function initDb(): Promise<void> {
     const hashedStaffPassword = bcrypt.hashSync('sanlib', bcrypt.genSaltSync(10));
     await pool.query(
       'INSERT INTO staffs (staff_id, email, name, password, department) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING',
-      ['stf_1', 'librarystaff@sankara.ac.in', 'Library Staff', hashedStaffPassword, 'Library Administration']
+      ['stf_1', 'anand@americancollege.edu', 'Anand', hashedStaffPassword, 'Library Administration']
     );
   }
 }
@@ -171,14 +171,14 @@ export async function findOrCreateDevStudent(): Promise<Student> {
     name: 'Demo Student',
     department: 'B.Sc IT',
     year: 'Second Year',
-    email: 'demostudent@sankara.ac.in',
+    email: 'demostudent@americancollege.edu',
     phone: '9876543210',
     passwordHash,
   });
 }
 
 export async function findOrCreateDevStaff(): Promise<Staff> {
-  const existing = await findStaffByEmail('librarystaff@sankara.ac.in');
+  const existing = await findStaffByEmail('anand@americancollege.edu');
   if (existing) {
     const { password: _, ...staffData } = existing;
     return staffData;
@@ -186,8 +186,8 @@ export async function findOrCreateDevStaff(): Promise<Staff> {
 
   const passwordHash = bcrypt.hashSync('sanlib', bcrypt.genSaltSync(10));
   const created = await createStaff({
-    email: 'librarystaff@sankara.ac.in',
-    name: 'Library Staff',
+    email: 'anand@americancollege.edu',
+    name: 'Anand',
     passwordHash,
     department: 'Library Administration',
   });

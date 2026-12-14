@@ -18,7 +18,7 @@ A full-stack library management system built for a college library, supporting t
   - Admin verifies and finalizes the return. Lost books are removed from stock; damaged books are restocked after settlement.
 - **Automated email notifications** via Resend (or SMTP fallback) and an in-app email log for students, staff, and admins.
 - **Admin dashboard** with live stats, Users Directory (Students & Staff), activity logs, email logs, and category/department charts.
-- **Staff self-provisioning**: staff accounts (`@sankara.ac.in`) are created automatically on first login with a validated department.
+- **Staff self-provisioning**: staff accounts (`@americancollege.edu`) are created automatically on first login with a validated department.
 
 ## Tech Stack
 
@@ -78,7 +78,7 @@ The app will be available at `http://localhost:4000`.
 
 On first run, a default admin account is seeded automatically:
 
-- **Username**: `sankaralibraryadmin@sankara.ac.in`
+- **Username**: `libraryadmin@americancollege.edu`
 - **Password**: `sanlib`
 
 Change this password after first login.

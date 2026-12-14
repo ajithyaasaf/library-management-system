@@ -272,10 +272,10 @@ async function initDb() {
     const hashedAdminPassword = import_bcryptjs.default.hashSync("sanlib", import_bcryptjs.default.genSaltSync(10));
     await connection_default.query(
       "INSERT INTO admins (admin_id, username, password) VALUES ($1, $2, $3) ON CONFLICT (username) DO NOTHING",
-      ["adm_1", "sankaralibraryadmin@sankara.ac.in", hashedAdminPassword]
+      ["adm_1", "libraryadmin@americancollege.edu", hashedAdminPassword]
     );
     await logAdminActivity(
-      "sankaralibraryadmin@sankara.ac.in",
+      "libraryadmin@americancollege.edu",
       "System Initialized",
       "Library management database initialized on PostgreSQL."
     );
@@ -287,7 +287,7 @@ async function initDb() {
     const hashedStaffPassword = import_bcryptjs.default.hashSync("sanlib", import_bcryptjs.default.genSaltSync(10));
     await connection_default.query(
       "INSERT INTO staffs (staff_id, email, name, password, department) VALUES ($1, $2, $3, $4, $5) ON CONFLICT (email) DO NOTHING",
-      ["stf_1", "librarystaff@sankara.ac.in", "Library Staff", hashedStaffPassword, "Library Administration"]
+      ["stf_1", "anand@americancollege.edu", "Anand", hashedStaffPassword, "Library Administration"]
     );
   }
 }
@@ -352,21 +352,21 @@ async function findOrCreateDevStudent() {
     name: "Demo Student",
     department: "B.Sc IT",
     year: "Second Year",
-    email: "demostudent@sankara.ac.in",
+    email: "demostudent@americancollege.edu",
     phone: "9876543210",
     passwordHash
   });
 }
 async function findOrCreateDevStaff() {
-  const existing = await findStaffByEmail("librarystaff@sankara.ac.in");
+  const existing = await findStaffByEmail("anand@americancollege.edu");
   if (existing) {
     const { password: _2, ...staffData2 } = existing;
     return staffData2;
   }
   const passwordHash = import_bcryptjs.default.hashSync("sanlib", import_bcryptjs.default.genSaltSync(10));
   const created = await createStaff({
-    email: "librarystaff@sankara.ac.in",
-    name: "Library Staff",
+    email: "anand@americancollege.edu",
+    name: "Anand",
     passwordHash,
     department: "Library Administration"
   });
@@ -1303,8 +1303,8 @@ router.post("/staff/login", async (req, res) => {
       return;
     }
     const emailStr = String(email).trim().toLowerCase();
-    if (!emailStr.endsWith("@sankara.ac.in")) {
-      res.status(401).json({ message: "Staff email must be at @sankara.ac.in" });
+    if (!emailStr.endsWith("@americancollege.edu")) {
+      res.status(401).json({ message: "Staff email must be at @americancollege.edu" });
       return;
     }
     let staff = await findStaffByEmail(emailStr);

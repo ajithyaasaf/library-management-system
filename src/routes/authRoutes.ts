@@ -113,8 +113,8 @@ router.post('/staff/login', async (req: Request, res: Response) => {
     }
 
     const emailStr = String(email).trim().toLowerCase();
-    if (!emailStr.endsWith('@sankara.ac.in')) {
-      res.status(401).json({ message: 'Staff email must be at @sankara.ac.in' });
+    if (!emailStr.endsWith('@americancollege.edu')) {
+      res.status(401).json({ message: 'Staff email must be at @americancollege.edu' });
       return;
     }
 
