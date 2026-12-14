@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { createApiApp, ensureInitialized } from '../src/serverApp';
+import { createApiApp, ensureInitialized } from './serverApp';
 
 const app = createApiApp();
 
