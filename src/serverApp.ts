@@ -21,8 +21,11 @@ export function ensureInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       getJwtSecret();
-      await testConnection();
-      await initDb();
+      // Skip slow cold-start DDL/seed checks on Vercel serverless; schema is already provisioned.
+      if (process.env.VERCEL !== '1') {
+        await testConnection();
+        await initDb();
+      }
     })().catch((err) => {
       initPromise = null;
       throw err;

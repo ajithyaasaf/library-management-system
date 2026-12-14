@@ -51,7 +51,7 @@ var pool = new import_pg.Pool(
   connectionString ? {
     connectionString,
     ssl: requiresSsl ? { rejectUnauthorized: false } : void 0,
-    max: 10,
+    max: process.env.VERCEL === "1" ? 3 : 10,
     idleTimeoutMillis: 3e4,
     connectionTimeoutMillis: 1e4
   } : {
@@ -2242,8 +2242,10 @@ function ensureInitialized() {
   if (!initPromise) {
     initPromise = (async () => {
       getJwtSecret();
-      await testConnection();
-      await initDb();
+      if (process.env.VERCEL !== "1") {
+        await testConnection();
+        await initDb();
+      }
     })().catch((err) => {
       initPromise = null;
       throw err;

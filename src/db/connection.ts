@@ -22,7 +22,7 @@ const pool = new Pool(
     ? {
         connectionString,
         ssl: requiresSsl ? { rejectUnauthorized: false } : undefined,
-        max: 10,
+        max: process.env.VERCEL === '1' ? 3 : 10,
         idleTimeoutMillis: 30000,
         connectionTimeoutMillis: 10000,
       }
