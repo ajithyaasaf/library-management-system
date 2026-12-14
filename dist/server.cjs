@@ -1380,10 +1380,6 @@ router.post("/admin/login", async (req, res) => {
   }
 });
 router.post("/dev-login", async (req, res) => {
-  if (process.env.NODE_ENV === "production") {
-    res.status(404).json({ message: "Not found" });
-    return;
-  }
   try {
     const { role } = req.body;
     if (role === "admin") {

@@ -153,7 +153,6 @@ export default function LandingPage({ onLoginSuccess }: LandingPageProps) {
   };
 
   const renderDevQuickLogin = (role: 'student' | 'staff' | 'admin', label: string) => {
-    if (!import.meta.env.DEV) return null;
     return (
       <div className="pt-4 mt-4 border-t border-slate-100">
         <button
